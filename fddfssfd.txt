@@ -1,0 +1,12 @@
+James: Quick question--have you tried searching for an archived template with your implementation? I started implementing draft/publish filtering following the changes I saw on the CR, but it looks like we might need to make some tweaks to templateService.getFilterOptions()  (or maybe the source filterOptionsUtils file) to filter out the template names there. It seems my draft template comes up as a filter option but doesn't appear in the actual table.
+
+[ image ]
+
+Nikolay:
+
+1. createTemplate doesn't call isTemplateNameAvailable before inserting. If someone archives "Template A" and then tries to create a new "Template A", the Prisma unique constraint will throw a raw DB error that gets caught as a generic "Unknown error" rather than a user-friendly message
+
+2. archiveTemplate / unarchiveTemplate are not transactional
+Both mutations at templateService.ts:977-1055 perform a findUnique → check state → update sequence without wrapping it in a $transaction. The practical impact is low (the second write would just overwrite with a slightly different timestamp), but it's inconsistent with the rest of the codebase where mutations like createTemplate and createTemplateVersion use transactions.
+
+Let us consider we need deleteTemplate API call if we have soft delete
